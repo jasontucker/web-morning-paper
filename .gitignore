@@ -8,3 +8,13 @@ __pycache__/
 kobo-articles/
 *.epub
 cover.jpg
+
+# personal data never goes in this public repo
+dev-data/
+data/
+config/
+*.opml
+*.sqlite*
+.env*
+!.env.example
+start-page/

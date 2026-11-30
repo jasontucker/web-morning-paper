@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{{ paper }}{% endblock %}</title>
+<link rel="icon" href="/static/icon.svg"><link rel="stylesheet" href="/static/style.css"><script src="/static/app.js" defer></script></head>
+<body class="{% block cls %}{% endblock %}">
+<a class="skip" href="#main">Skip to the stories</a>
+{% block body %}{% endblock %}
+<footer><a href="/">Front page</a><a href="/add">Add a story</a><a href="/archive">Archive</a><a href="/settings">Settings</a></footer>
+</body></html>

@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}{{ a.title }} · {{ paper }}{% endblock %}{% block cls %}reading{% endblock %}
+{% block body %}<header class="strip"><a href="{{ '/edition/' ~ day if day else '/' }}">{{ paper }}</a></header>
+<main id="main"><article class="full" data-id="{{ a.id }}">
+{% if a.section %}<p class="kick">{{ a.section }}</p>{% endif %}<h1>{{ a.title }}</h1>
+<p class="meta"><a href="{{ a.url }}" rel="noopener noreferrer" target="_blank">{{ a.feed or a.domain }}</a>{% if a.published %} · {{ a.published|short }}{% endif %} · {{ minutes }} min</p>
+{% if a.image %}<img src="/img/{{ a.id }}.jpg" alt="">{% endif %}
+<div class="text">{% if a.html %}{{ a.html|safe }}{% else %}<p>{{ a.excerpt }}</p><p><a href="{{ a.url }}" rel="noopener noreferrer" target="_blank">Read the rest at {{ a.domain }}</a></p>{% endif %}</div>
+<div class="actions"><span class="votes big" data-id="{{ a.id }}"><button data-v="1" aria-pressed="{{ 'true' if vote==1 else 'false' }}">▲ More like this</button><button data-v="-1" aria-pressed="{{ 'true' if vote==-1 else 'false' }}">▼ Less like this</button></span>
+<button id="pin" data-id="{{ a.id }}" aria-pressed="{{ 'true' if pinned else 'false' }}">{{ 'Unpin' if pinned else 'Pin' }}</button></div>
+{% if nxt %}<a class="next" href="/a/{{ nxt.id }}"><span>Next story</span>{{ nxt.title }}</a>{% else %}<a class="next" href="/"><span>That's the paper</span>Back to the front page</a>{% endif %}
+</article></main>{% endblock %}

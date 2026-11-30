@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Add a story · {{ paper }}{% endblock %}{% block cls %}plain{% endblock %}
+{% block body %}<header class="strip"><a href="/">{{ paper }}</a></header><main id="main"><h1>Add a story</h1>
+<form id="addform"><label for="links">Links for the next edition, one or many</label><textarea id="links" rows="4">{{ url }}</textarea><button>Add</button><p class="msg" role="status"></p></form>
+<p class="note">Bookmarklet: drag this to your bookmarks bar. <a href="javascript:location.href='{{ origin }}/add?url='+encodeURIComponent(location.href)">Add to the paper</a></p>
+<h2>Recent</h2><ul class="list">{% for x in queue %}<li><span class="u">{{ x.url }}</span><span>{{ x.status }}{% if x.reason %}: {{ x.reason }}{% endif %}</span></li>{% else %}<li>Nothing added yet</li>{% endfor %}</ul></main>{% endblock %}

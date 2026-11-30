@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Archive · {{ paper }}{% endblock %}{% block cls %}plain{% endblock %}
+{% block body %}<header class="strip"><a href="/">{{ paper }}</a></header><main id="main"><h1>Archive</h1>
+<form action="/archive"><label for="q">Search past stories</label><div class="row"><input id="q" name="q" value="{{ q }}" type="search"><button>Search</button></div></form>
+{% if q %}<h2>{{ found|length }} found</h2><ul class="list">{% for f in found %}<li><a href="/a/{{ f.id }}">{{ f.title }}</a><span>{{ f.domain }} · {{ f.date|short }}</span></li>{% endfor %}</ul>{% endif %}
+<h2>Editions</h2><ul class="list">{% for d in days %}<li><a href="/edition/{{ d.date }}">{{ d.date|nice }}</a><span>No. {{ d.number }} · {{ d.n }} stories</span></li>{% else %}<li>None yet</li>{% endfor %}</ul></main>{% endblock %}

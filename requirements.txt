@@ -1,12 +1,17 @@
-trafilatura>=1.12
-ebooklib>=0.18
-requests>=2.31
-Pillow>=10.1
-lxml>=5
-# Optional: the face filter for lead images (set lead_image_avoid_faces to false to skip it)
-opencv-python-headless>=4.8
-numpy>=1.26
-# Optional: TikTok collection reading in the interest model
-yt-dlp
-# Tests
+apscheduler>=3.11,<4
+fastapi>=0.165,<1
+feedparser>=6.0.14,<7
+httpx>=0.29,<1
+jinja2>=3.1.6,<4
+lxml>=6,<7
+nh3>=0.3.8,<1
+pillow>=13,<14
+pyjwt[crypto]>=2.15,<3
+python-multipart>=0.0.34
+trafilatura>=2.4,<3
+tzdata
+uvicorn>=0.55,<1
+# tests
 pytest>=8
+icalendar
+recurring-ical-events

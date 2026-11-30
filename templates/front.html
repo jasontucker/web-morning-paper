@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% macro meta(a) %}<p class="meta">{{ a.feed or a.domain }}{% if a.published %} · {{ a.published|short }}{% endif %} · {% if a.partial %}excerpt{% else %}{{ a.minutes }} min{% endif %}</p>{% endmacro %}
+{% macro vote(a) %}<span class="votes" data-id="{{ a.id }}"><button data-v="1" aria-pressed="{{ 'true' if votes.get(a.id)==1 else 'false' }}" aria-label="More like {{ a.title }}">▲</button><button data-v="-1" aria-pressed="{{ 'true' if votes.get(a.id)==-1 else 'false' }}" aria-label="Less like {{ a.title }}">▼</button></span>{% endmacro %}
+{% block body %}
+<header class="mast"><h1><a href="/">{{ paper }}</a></h1><p class="tag">{{ tagline }}</p>
+<div class="dateline"><span>No. {{ e.number if e else 0 }}</span><span>{{ e.date|nice if e else "" }}</span><span>{{ e.order|length if e else 0 }} stories</span></div></header>
+<main id="main">
+{% if not e %}<section class="empty"><h2>No edition yet</h2><p>Add some feeds in <a href="/settings">Settings</a>, then build the first one.</p></section>
+{% else %}
+{% if stale %}<p class="notice">Today's paper isn't ready. This is the edition from {{ e.date|nice }}. <a href="/settings#runs">See why</a></p>{% endif %}
+{% if not archive %}<div id="today" hidden></div>{% endif %}
+<div class="top">
+{% if e.lead %}{% set a = e.lead %}<article class="lead">
+{% if a.image %}<a href="/a/{{ a.id }}" tabindex="-1"><img src="/img/{{ a.id }}.jpg" alt=""></a>{% endif %}
+<p class="kick">{{ a.section }}</p><h2><a href="/a/{{ a.id }}">{{ a.title }}</a></h2>{% if a.summary %}<p class="sum">{{ a.summary }}</p>{% endif %}{{ meta(a) }}
+<div class="opening">{% for p in a.opening or [a.excerpt] %}<p>{{ p }}</p>{% endfor %}<p><a class="more" href="/a/{{ a.id }}">Continue reading</a></p></div><p class="why">{{ a.why }} {{ vote(a) }}</p>
+{% if e.briefs %}<section class="briefs"><h3 class="sec">In brief</h3>{% for b in e.briefs %}<details><summary>{{ b.title }}</summary><p>{{ b.text }} <a href="{{ b.url }}" rel="noopener noreferrer" target="_blank">{{ b.feed }}</a></p></details>{% endfor %}</section>{% endif %}</article>{% endif %}
+<div class="seconds">{% for a in e.second %}<article>
+{% if a.image %}<a href="/a/{{ a.id }}" tabindex="-1"><img src="/img/{{ a.id }}.jpg" alt=""></a>{% endif %}
+<p class="kick">{{ a.section }}</p><h3><a href="/a/{{ a.id }}">{{ a.title }}</a></h3><p class="sum">{{ a.summary or a.excerpt }}</p>{{ meta(a) }}<p class="why">{{ a.why }} {{ vote(a) }}</p></article>{% endfor %}</div></div>
+{% if e.sections %}<h2 class="rule">More in this edition</h2>
+<div class="cols">{% for s in e.sections %}<section><h3 class="sec">{{ s.name }}</h3>{% for a in s.stories %}<article>
+<h4><a href="/a/{{ a.id }}">{{ a.title }}</a></h4><p class="sum">{{ a.summary or a.excerpt }}</p>{{ meta(a) }}<p class="why">{{ a.why }} {{ vote(a) }}</p></article>{% endfor %}</section>{% endfor %}</div>{% endif %}
+{% if e.added %}<h2 class="rule">New in Jellyfin</h2><div class="added">{% for m in e.added %}<article>{% if m.image %}<img src="/img/{{ m.id }}.jpg" alt="">{% endif %}<div><h4>{% if m.url %}<a href="{{ m.url }}" rel="noopener noreferrer" target="_blank">{{ m.title }}</a>{% else %}{{ m.title }}{% endif %}</h4><p class="meta">{{ m.kind }}{% if m.year %} · {{ m.year }}{% endif %} · added {{ m.added|short }}{% if m.partial %} · some episodes{% endif %}</p>{% if m.by %}<p class="meta">Requested by {{ m.by|join(", ") }}</p>{% endif %}<p class="sum">{{ m.text }}</p></div></article>{% endfor %}</div>{% endif %}
+{% if e.podcasts %}<h2 class="rule">New episodes</h2><ul class="list eps">{% for p in e.podcasts %}<li>{% if p.url %}<a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">{{ p.title }}</a>{% else %}{{ p.title }}{% endif %}<span>{{ p.feed }}</span></li>{% endfor %}</ul>{% endif %}
+{% if e.videos %}<h2 class="rule">Watch</h2><div class="watch">{% for v in e.videos %}<a href="{{ v.url }}" rel="noopener noreferrer" target="_blank">{% if v.image %}<img src="/img/{{ v.id }}.jpg" alt="">{% endif %}<h4>{{ v.title }}</h4><p class="meta">{{ v.feed }} · {{ v.published|short }}</p></a>{% endfor %}</div>{% endif %}
+{% if e.comics %}<h2 class="rule">Comics</h2><div class="comics">{% for c in e.comics %}<figure><a href="{{ c.url }}" rel="noopener noreferrer" target="_blank"><img src="/img/{{ c.id }}.jpg" alt="{{ c.title }}"></a><figcaption class="meta">{{ c.feed }}: {{ c.title }}</figcaption></figure>{% endfor %}</div>{% endif %}
+{% endif %}</main>{% endblock %}
