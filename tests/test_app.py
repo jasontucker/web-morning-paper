@@ -575,3 +575,42 @@ def test_sports_stories_move_to_their_section(monkeypatch):
     assert sports.headlines_split(secs) == ([secs[0]], [{"id": "2"}, {"id": "3"}])
     monkeypatch.setenv("SPORTS_CATEGORIES", "hockey")
     assert sports.headlines_split(secs) == (secs, [])
+
+
+def test_team_logos(monkeypatch):
+    import io
+    from PIL import Image
+    from app.panels import sports
+    svg = (b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="http://www.w3.org/1999/xlink" onload="alert(1)"><script>alert(1)</script>'
+           b'<path fill="#000" d="M0 0h1v1z" onclick="x()"/><use x:href="https://evil.example/a.svg#b"/><use x:href="#p"/>'
+           b'<rect style="fill:url(https://evil.example/)" fill="url(#g)"/><foreignObject><p xmlns="http://www.w3.org/1999/xhtml">hi</p></foreignObject></svg>')
+    out = sports.clean_svg(svg).decode()
+    assert "script" not in out and "onload" not in out and "onclick" not in out and "evil" not in out and "foreignObject" not in out
+    assert 'href="#p"' in out and 'fill="url(#g)"' in out and "<path" in out
+    with pytest.raises(Exception):
+        sports.clean_svg(b"<html><script>x</script></html>")
+
+    buf = io.BytesIO()
+    Image.new("RGBA", (200, 200), (255, 0, 0, 0)).save(buf, "PNG")
+    calls = []
+
+    def get(url, **k):
+        calls.append(url)
+        return 200, {}, (svg if url.endswith(".svg") else buf.getvalue()), url
+    monkeypatch.setattr(fetch, "get", get)
+    sports._logos.clear()
+    assert sports.logo("https://evil.example/x.png") is None and not calls  # only the leagues' image hosts
+    lg = sports.logo("https://assets.nhle.com/logos/nhl/svg/LAK_light.svg", "https://assets.nhle.com/logos/nhl/svg/LAK_dark.svg")
+    png = sports.logo("https://assets.leaguestat.com/ahl/logos/50x50/403.png")
+    assert lg["light"].endswith(".svg") and lg["dark"].endswith(".svg") and png["light"].endswith(".png") and png["dark"] is None
+    sports._logos.clear()
+    sports.logo("https://assets.leaguestat.com/ahl/logos/50x50/403.png")
+    assert len(calls) == 3  # kept on disk, not fetched again
+
+    c = TestClient(main.app)
+    r = c.get(f"/logo/{lg['light']}")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml") and "sandbox" in r.headers["content-security-policy"]
+    r = c.get(f"/logo/{png['light']}")
+    assert r.headers["content-type"] == "image/png" and Image.open(io.BytesIO(r.content)).size == (96, 96)
+    assert c.get("/logo/../db.png").status_code == 404 and c.get("/logo/0123456789abcdef.svg").status_code == 404
+    assert "sandbox" not in c.get("/").headers["content-security-policy"]

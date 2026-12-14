@@ -31,6 +31,7 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 T = Jinja2Templates(directory="templates")
 CSP = ("default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; "
        "form-action 'self'; frame-ancestors 'none'")
+LOGO_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"  # a team logo is a picture, never a page
 
 
 def nice(d):
@@ -70,7 +71,7 @@ async def guard(request: Request, call_next):
         if request.method not in ("GET", "HEAD") and request.headers.get("origin") != config.PUBLIC_ORIGIN:
             return PlainTextResponse("Wrong origin", 403)
     r = await call_next(request)
-    r.headers["Content-Security-Policy"] = CSP
+    r.headers["Content-Security-Policy"] = LOGO_CSP if path.startswith("/logo/") else CSP
     r.headers["X-Content-Type-Options"] = "nosniff"
     r.headers["Referrer-Policy"] = "no-referrer"
     r.headers.setdefault("Cache-Control", "private, no-store")
@@ -154,6 +155,16 @@ def img(aid: str):
     if not re.fullmatch(r"[0-9a-f]{16}", aid) or not p.exists():
         raise HTTPException(404)
     return FileResponse(p, headers={"Cache-Control": "private, max-age=604800"})
+
+
+@app.get("/logo/{name}")
+def team_logo(name: str):
+    m = re.fullmatch(r"[0-9a-f]{16}\.(png|svg)", name)
+    p = config.DATA_DIR / "images" / "logos" / name
+    if not m or not p.exists():
+        raise HTTPException(404)
+    return FileResponse(p, media_type="image/svg+xml" if m.group(1) == "svg" else "image/png",
+                        headers={"Cache-Control": "private, max-age=2592000"})
 
 
 # ---- API -------------------------------------------------------------------------------------------

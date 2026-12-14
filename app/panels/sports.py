@@ -6,11 +6,17 @@ Turned on per league from the environment:
   SPORTS_PWHL=all           the same, for the PWHL
   SPORTS_F1=1, SPORTS_INDYCAR=1
 Every league is fetched on its own: one that fails or is in its off-season is simply left out."""
+import hashlib
+import io
 import json
 import os
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
-from .. import fetch
+from lxml import etree
+from PIL import Image
+
+from .. import config, fetch
 from .home import day_name
 
 NHL = "https://api-web.nhle.com/v1"
@@ -35,6 +41,73 @@ def get_json(url):
     return json.loads(text)
 
 
+# Team logos: fetched once from the leagues' image hosts, kept with the other images and served from /logo/.
+
+LOGO_HOSTS = {"assets.nhle.com", "assets.leaguestat.com"}
+SVG_NS = "http://www.w3.org/2000/svg"
+SVG_TAGS = {"svg", "g", "path", "polygon", "polyline", "rect", "circle", "ellipse", "line", "defs", "linearGradient",
+            "radialGradient", "stop", "clipPath", "mask", "use", "title", "desc"}
+_logos = {}
+
+
+def clean_svg(data):
+    """Only shapes survive: no scripts, styles, foreign content, event handlers or links outside the file."""
+    root = etree.fromstring(data, etree.XMLParser(resolve_entities=False, no_network=True, remove_comments=True, remove_pis=True))
+    if root.tag != f"{{{SVG_NS}}}svg":
+        raise ValueError("not an svg")
+    for el in list(root.iter()):
+        if el is not root and (not isinstance(el.tag, str) or etree.QName(el).namespace != SVG_NS or etree.QName(el).localname not in SVG_TAGS):
+            el.getparent().remove(el)
+            continue
+        for k, v in list(el.attrib.items()):
+            name = etree.QName(k).localname.lower()
+            outside = "url(" in v.replace("url(#", "") or (name == "href" and not v.startswith("#"))
+            if name.startswith("on") or name == "style" or outside:
+                del el.attrib[k]
+    return etree.tostring(root)
+
+
+def logo_file(url):
+    """The cached file name for one logo, fetching it the first time. None when it can't be had."""
+    if not url or urlsplit(url).hostname not in LOGO_HOSTS or urlsplit(url).scheme != "https":
+        return None
+    if url in _logos:
+        return _logos[url]
+    ext = "svg" if urlsplit(url).path.endswith(".svg") else "png"
+    name = f"{hashlib.sha256(url.encode()).hexdigest()[:16]}.{ext}"
+    path = config.DATA_DIR / "images" / "logos" / name
+    try:
+        if not path.exists():
+            status, _, data, _ = fetch.get(url, limit=1_000_000, timeout=10, deadline=20)
+            if status != 200:
+                raise fetch.FetchError(f"status {status}")
+            if ext == "svg":
+                out = clean_svg(data)
+            else:
+                im = Image.open(io.BytesIO(data))
+                im.load()
+                im = im.convert("RGBA")
+                im.thumbnail((96, 96))
+                buf = io.BytesIO()
+                im.save(buf, "PNG", optimize=True)
+                out = buf.getvalue()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(out)
+    except Exception:  # no logo is fine; the name is still there
+        name = None
+    _logos[url] = name
+    return name
+
+
+def logo(url, dark=None):
+    light = logo_file(url)
+    return {"light": light, "dark": logo_file(dark) if dark and light else None} if light else None
+
+
+def nhl_logo(side):
+    return logo(side.get("logo"), side.get("darkLogo"))
+
+
 def at(s):
     """An ISO time from any of the feeds, in local time."""
     t = datetime.fromisoformat(s.replace("Z", "+00:00"))
@@ -54,15 +127,19 @@ def ahead(t, days=7):
     return now() - timedelta(hours=3) <= t <= now() + timedelta(days=days)
 
 
-def upcoming(t, title, league):
-    return {"t": t.isoformat(), "day": day_name(t), "time": t.strftime("%-I:%M %p"), "title": title, "what": league}
+def upcoming(t, title, league, teams=None):
+    """teams: [(name, logo), (name, logo)], away first, when it's a game."""
+    out = {"t": t.isoformat(), "day": day_name(t), "time": t.strftime("%-I:%M %p"), "title": title, "what": league}
+    if teams:
+        out["teams"] = [{"name": n, "logo": lg} for n, lg in teams]
+    return out
 
 
 def score(t, league, away, home, note=""):
-    """away/home: (name, goals). The winner is marked so the page can set it in bold."""
-    (an, ag), (hn, hg) = away, home
-    return {"t": t.isoformat(), "league": league, "teams": [{"name": an, "score": ag, "won": ag > hg}, {"name": hn, "score": hg, "won": hg > ag}],
-            "note": note}
+    """away/home: (name, goals, logo). The winner is marked so the page can set it in bold."""
+    (an, ag, al), (hn, hg, hl) = away, home
+    return {"t": t.isoformat(), "league": league, "note": note,
+            "teams": [{"name": an, "score": ag, "won": ag > hg, "logo": al}, {"name": hn, "score": hg, "won": hg > ag, "logo": hl}]}
 
 
 # NHL
@@ -75,17 +152,19 @@ def nhl(team):
         t, a, h = at(g["startTimeUTC"]), g["awayTeam"], g["homeTeam"]
         if g.get("gameState") in ("OFF", "FINAL") and recent(t) and "score" in a:
             note = (g.get("gameOutcome") or {}).get("lastPeriodType", "")
-            out["results"].append(score(t, "NHL", (name(a), a["score"]), (name(h), h["score"]), "" if note == "REG" else note))
-        elif g.get("gameState") in ("FUT", "PRE") and ahead(t):
-            out["upcoming"].append(upcoming(t, f"{name(a)} at {name(h)}", "NHL"))
+            out["results"].append(score(t, "NHL", (name(a), a["score"], nhl_logo(a)), (name(h), h["score"], nhl_logo(h)),
+                                        "" if note == "REG" else note))
+        elif g.get("gameState") in ("FUT", "PRE") and ahead(t) and len(out["upcoming"]) < 4:
+            out["upcoming"].append(upcoming(t, f"{name(a)} at {name(h)}", "NHL", [(name(a), nhl_logo(a)), (name(h), nhl_logo(h))]))
     table = get_json(f"{NHL}/standings/now")["standings"]
     mine = next((s for s in table if s["teamAbbrev"]["default"] == team), None)
     if mine:
         div = sorted((s for s in table if s["divisionName"] == mine["divisionName"]), key=lambda s: s["divisionSequence"])
         out["standings"].append({"league": "NHL", "name": f"{mine['divisionName']} Division", "cols": ["GP", "PTS"],
                                  "rows": [{"team": s["teamCommonName"]["default"], "vals": [s["gamesPlayed"], s["points"]],
-                                           "me": s["teamAbbrev"]["default"] == team} for s in div]})
-    out["upcoming"] = out["upcoming"][:4]
+                                           "me": s["teamAbbrev"]["default"] == team,
+                                           "logo": logo(s.get("teamLogo"), (s.get("teamLogo") or "").replace("_light.", "_dark.") or None)}
+                                          for s in div]})
     return out
 
 
@@ -103,10 +182,11 @@ def hockeytech(league, team):
         t, n = at(g["GameDateISO8601"]), cfg["name"]
         if g["GameStatus"] == "4" and recent(t):
             note = g.get("GameStatusStringLong", "").replace("Final", "").strip()
-            out["results"].append(score(t, league, (g["Visitor" + n], int(g["VisitorGoals"])), (g["Home" + n], int(g["HomeGoals"])), note))
-        elif g["GameStatus"] == "1" and ahead(t):
-            out["upcoming"].append(upcoming(t, f"{g['Visitor' + n]} at {g['Home' + n]}", league))
-    out["upcoming"] = out["upcoming"][:cfg["per"]]
+            out["results"].append(score(t, league, (g["Visitor" + n], int(g["VisitorGoals"]), logo(g.get("VisitorLogo"))),
+                                        (g["Home" + n], int(g["HomeGoals"]), logo(g.get("HomeLogo"))), note))
+        elif g["GameStatus"] == "1" and ahead(t) and len(out["upcoming"]) < cfg["per"]:
+            out["upcoming"].append(upcoming(t, f"{g['Visitor' + n]} at {g['Home' + n]}", league,
+                                            [(g["Visitor" + n], logo(g.get("VisitorLogo"))), (g["Home" + n], logo(g.get("HomeLogo")))]))
     season = bar["Parameters"]["season_id"]
     stats = get_json(f"{HOCKEYTECH}?feed=statviewfeed&view=teams&groupTeamsBy=division&context=overall&site_id=0"
                      f"&season={season}&league_id={bar['Parameters']['league_id']}&{auth}")
@@ -115,7 +195,8 @@ def hockeytech(league, team):
         if team != "all" and team not in ids:
             continue
         out["standings"].append({"league": league, "name": sec["headers"]["name"]["properties"]["title"], "cols": ["GP", "PTS"],
-                                 "rows": [{"team": r["row"]["name"], "vals": [int(r["row"]["games_played"]), int(r["row"]["points"])], "me": i == team}
+                                 "rows": [{"team": r["row"]["name"], "vals": [int(r["row"]["games_played"]), int(r["row"]["points"])], "me": i == team,
+                                           "logo": logo(f"https://assets.leaguestat.com/{cfg['client_code']}/logos/50x50/{i}.png") if i.isdigit() else None}
                                           for r, i in zip(sec["data"], ids)]})
     return out
 
