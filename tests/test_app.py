@@ -608,6 +608,11 @@ def test_team_logos(monkeypatch):
     sports._logos.clear()
     sports.logo("https://assets.leaguestat.com/ahl/logos/50x50/403.png")
     assert len(calls) == 3  # kept on disk, not fetched again
+    f1 = sports.constructor_logo([{"constructorId": "mclaren"}, {"constructorId": "red_bull"}], "2026")
+    assert f1["light"].endswith(".png") and f1["dark"] and calls[-2:] == [
+        "https://media.formula1.com/image/upload/c_lfill,w_96/q_auto/v1740000001/common/f1/2026/redbullracing/2026redbullracinglogo.webp",
+        "https://media.formula1.com/image/upload/c_lfill,w_96/q_auto/v1740000001/common/f1/2026/redbullracing/2026redbullracinglogowhite.webp"]
+    assert sports.constructor_logo([], "2026") is None
 
     c = TestClient(main.app)
     r = c.get(f"/logo/{lg['light']}")

@@ -43,7 +43,7 @@ def get_json(url):
 
 # Team logos: fetched once from the leagues' image hosts, kept with the other images and served from /logo/.
 
-LOGO_HOSTS = {"assets.nhle.com", "assets.leaguestat.com"}
+LOGO_HOSTS = {"assets.nhle.com", "assets.leaguestat.com", "media.formula1.com"}
 SVG_NS = "http://www.w3.org/2000/svg"
 SVG_TAGS = {"svg", "g", "path", "polygon", "polyline", "rect", "circle", "ellipse", "line", "defs", "linearGradient",
             "radialGradient", "stop", "clipPath", "mask", "use", "title", "desc"}
@@ -214,6 +214,20 @@ def in_season(race_times):
     return any(now() - timedelta(days=14) <= t <= now() + timedelta(days=14) for t in race_times)
 
 
+# Jolpica's constructor ids where formula1.com names the team's image folder differently.
+F1_TEAMS = {"red_bull": "redbullracing", "rb": "racingbulls", "haas": "haasf1team", "sauber": "kicksauber"}
+
+
+def constructor_logo(constructors, season):
+    """Full colour on the light page, the white version in dark mode. A driver's latest team is listed last."""
+    if not constructors:
+        return None
+    cid = constructors[-1]["constructorId"]
+    slug = F1_TEAMS.get(cid, cid.replace("_", ""))
+    base = f"https://media.formula1.com/image/upload/c_lfill,w_96/q_auto/v1740000001/common/f1/{season}/{slug}/{season}{slug}"
+    return logo(f"{base}logo.webp", f"{base}logowhite.webp")
+
+
 def f1():
     out = {"results": [], "upcoming": [], "standings": []}
     races = get_json(f"{F1}.json")["MRData"]["RaceTable"]["Races"]
@@ -227,12 +241,15 @@ def f1():
     last = get_json(f"{F1}/last/results.json")["MRData"]["RaceTable"]["Races"]
     if last and recent(stamp(last[0]), 3):
         out["results"].append({"t": stamp(last[0]).isoformat(), "when": ago(stamp(last[0])), "league": "F1", "title": last[0]["raceName"],
-                               "podium": [x["Driver"]["familyName"] for x in last[0]["Results"][:3]]})
+                               "podium": [{"name": x["Driver"]["familyName"], "logo": constructor_logo([x.get("Constructor")] if x.get("Constructor") else [], last[0]["season"])}
+                                          for x in last[0]["Results"][:3]]})
     if in_season([stamp(r) for r in races]):
         top = get_json(f"{F1}/driverStandings.json")["MRData"]["StandingsTable"]["StandingsLists"]
         if top:
+            season = top[0].get("season", str(date.today().year))
             out["standings"].append({"league": "F1", "name": "Drivers", "cols": ["PTS"],
-                                     "rows": [{"team": x["Driver"]["familyName"], "vals": [int(float(x["points"]))], "me": False}
+                                     "rows": [{"team": x["Driver"]["familyName"], "vals": [int(float(x["points"]))], "me": False,
+                                               "logo": constructor_logo(x.get("Constructors"), season)}
                                               for x in top[0]["DriverStandings"][:5]]})
     return out
 
