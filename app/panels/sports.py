@@ -135,10 +135,16 @@ def upcoming(t, title, league, teams=None):
     return out
 
 
+def ago(t):
+    """When a finished game or race was, for the left column."""
+    n = (date.today() - t.date()).days
+    return "Today" if n <= 0 else "Last night" if n == 1 else t.strftime("%A")
+
+
 def score(t, league, away, home, note=""):
     """away/home: (name, goals, logo). The winner is marked so the page can set it in bold."""
     (an, ag, al), (hn, hg, hl) = away, home
-    return {"t": t.isoformat(), "league": league, "note": note,
+    return {"t": t.isoformat(), "when": ago(t), "league": league, "note": note,
             "teams": [{"name": an, "score": ag, "won": ag > hg, "logo": al}, {"name": hn, "score": hg, "won": hg > ag, "logo": hl}]}
 
 
@@ -220,7 +226,7 @@ def f1():
                 out["upcoming"].append(upcoming(stamp(s), f"{short(r)}: {label}", "F1"))
     last = get_json(f"{F1}/last/results.json")["MRData"]["RaceTable"]["Races"]
     if last and recent(stamp(last[0]), 3):
-        out["results"].append({"t": stamp(last[0]).isoformat(), "league": "F1", "title": last[0]["raceName"],
+        out["results"].append({"t": stamp(last[0]).isoformat(), "when": ago(stamp(last[0])), "league": "F1", "title": last[0]["raceName"],
                                "podium": [x["Driver"]["familyName"] for x in last[0]["Results"][:3]]})
     if in_season([stamp(r) for r in races]):
         top = get_json(f"{F1}/driverStandings.json")["MRData"]["StandingsTable"]["StandingsLists"]
@@ -243,7 +249,7 @@ def indycar():
         t = at(comp.get("date") or ev["date"])
         if comp.get("status", {}).get("type", {}).get("completed") and recent(t, 3):
             top = sorted(comp["competitors"], key=lambda c: c.get("order", 99))[:3]
-            out["results"].append({"t": t.isoformat(), "league": "IndyCar", "title": ev["name"],
+            out["results"].append({"t": t.isoformat(), "when": ago(t), "league": "IndyCar", "title": ev["name"],
                                    "podium": [c["athlete"]["displayName"].split()[-1] for c in top]})
     if in_season([t for t, _ in cal]):
         entries = get_json(f"{INDYCAR}/v2/sports/racing/irl/standings")["children"][0]["standings"]["entries"]
@@ -281,8 +287,15 @@ def build(log=print):
             out[k] += got[k]
     out["results"].sort(key=lambda r: r["t"], reverse=True)
     out["upcoming"].sort(key=lambda r: r["t"])
-    out["upcoming"] = out["upcoming"][:14]
     return out
+
+
+ORDER = ("NHL", "AHL", "PWHL", "F1", "IndyCar")
+
+
+def by_league(rows, key):
+    """[(league, rows)] in page order, for the page's one-list-per-league layout."""
+    return [(lg, [r for r in rows if r.get(key) == lg]) for lg in ORDER if any(r.get(key) == lg for r in rows)]
 
 
 def headlines_split(sections):

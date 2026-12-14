@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
-from .panels import agenda, home
+from .panels import agenda, home, sports
 from . import auth, config, db, edition, extract, feeds, fetch, interests, scheduler
 
 if not config.DEV_USER and not (config.TEAM and config.AUD and config.EMAILS and config.PUBLIC_ORIGIN):
@@ -50,6 +50,7 @@ def local(ts):
 
 
 T.env.filters.update(nice=nice, short=short, local=local)
+T.env.globals["by_league"] = sports.by_league
 
 
 @app.middleware("http")

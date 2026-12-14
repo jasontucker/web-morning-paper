@@ -558,6 +558,8 @@ def test_sports(monkeypatch):
     assert [t["name"] for t in res["AHL"]["teams"] if t["won"]] == ["Reign"] and res["AHL"]["note"] == ""
     assert {u["title"] for u in got["upcoming"]} == {"Reign at Silver Knights", "Red Wings at Kings", "Test GP: Qualifying", "Test GP: Race"}
     assert [u["t"] for u in got["upcoming"]] == sorted(u["t"] for u in got["upcoming"]) and got["upcoming"][0]["day"] == "Tomorrow"
+    assert [lg for lg, _ in sports.by_league(got["upcoming"], "what")] == ["NHL", "AHL", "F1"]
+    assert [lg for lg, rows in sports.by_league(got["results"], "league")] == ["NHL", "AHL"] and res["NHL"]["when"] in ("Today", "Last night")
     tables = {(t["league"], t["name"]): t for t in got["standings"]}
     assert set(tables) == {("NHL", "Pacific Division"), ("AHL", "Pacific Division"), ("F1", "Drivers")}  # only the Reign's division
     assert [r["team"] for r in tables[("NHL", "Pacific Division")]["rows"] if r["me"]] == ["Kings"]
