@@ -439,8 +439,7 @@ def test_home_panel(monkeypatch):
     from app.panels import home
     monkeypatch.setenv("HA_URL", "http://ha")
     monkeypatch.setenv("HA_TOKEN", "t")
-    monkeypatch.setenv("HA_SPORTS", "calendar.off=F1, calendar.nhl=NHL, light.x=bad")
-    monkeypatch.setenv("HA_SCREEN", "calendar.tv=")
+    monkeypatch.setenv("HA_SCREEN", "calendar.off=, calendar.nhl=Movie, light.x=bad")
     home._cache.update(at=0, data=None)
     posts = []
 
@@ -467,7 +466,7 @@ def test_home_panel(monkeypatch):
     h = home.panel(client=ha_client(handler))
     assert h["weather"]["days"][0]["rain"] == "0.33 in" and h["packages"] == {"delivered": 2, "pieces of mail": 2}
     assert [c["title"] for c in h["chores"]] == ["Old"] and h["chores"][0]["late"]
-    assert [(s["what"], s["title"]) for s in h["sports"]] == [("NHL", "Race")] and h["screen"] == []
+    assert [(s["what"], s["title"]) for s in h["screen"]] == [("Movie", "Race")] and "sports" not in h
     assert set(posts) == {"/api/services/weather/get_forecasts", "/api/services/todo/get_items"}
     r = TestClient(main.app).get("/panel/today")
     assert "0.33 in of rain" in r.text and "2 packages delivered, 2 pieces of mail" in r.text
@@ -505,3 +504,74 @@ def test_top_stories_have_different_subjects():
     st = [{"id": str(i), "image": 1, "photo": 90, "domain": f"d{i}", "section": "S", "title": x} for i, x in enumerate(t)]
     assert edition.arrange(st, False)["second"] == ["1", "3"]
     assert edition.arrange(st[:3], False)["second"] == ["1"]  # better one than a repeat
+
+
+def test_sports(monkeypatch):
+    from datetime import timedelta as td
+    from app.panels import sports
+    now = datetime.now().astimezone()
+    iso = lambda d: (now + d).isoformat()
+    z = lambda d: (now + d).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    team = lambda ab, n, **k: {"abbrev": ab, "commonName": {"default": n}, **k}
+    ht = lambda gid, home, away, hg, vg, st, d, long="Final": {"HomeID": home[0], "HomeNickname": home[1], "HomeCity": home[1], "VisitorID": away[0],
+                                                               "VisitorNickname": away[1], "VisitorCity": away[1], "HomeGoals": hg, "VisitorGoals": vg,
+                                                               "GameStatus": st, "GameStatusStringLong": long, "GameDateISO8601": iso(d)}
+    standings = [{"sections": [{"headers": {"name": {"properties": {"title": "Pacific Division"}}},
+                                "data": [{"row": {"name": "Reign", "games_played": "3", "points": 4}, "prop": {"name": {"teamLink": "403"}}}]},
+                               {"headers": {"name": {"properties": {"title": "North Division"}}},
+                                "data": [{"row": {"name": "Marlies", "games_played": "3", "points": 6}, "prop": {"name": {"teamLink": "335"}}}]}]}]
+    pages = {
+        "statviewfeed": "(" + json.dumps(standings) + ")",
+        "/club-schedule-season/LAK/now": {"games": [
+            {"startTimeUTC": z(td(hours=-10)), "gameState": "OFF", "awayTeam": team("LAK", "Kings", score=4), "homeTeam": team("ANA", "Ducks", score=3),
+             "gameOutcome": {"lastPeriodType": "OT"}},
+            {"startTimeUTC": z(td(days=-9)), "gameState": "OFF", "awayTeam": team("LAK", "Kings", score=1), "homeTeam": team("SJS", "Sharks", score=2)},
+            {"startTimeUTC": z(td(days=2)), "gameState": "FUT", "awayTeam": team("DET", "Red Wings"), "homeTeam": team("LAK", "Kings")},
+            {"startTimeUTC": z(td(days=20)), "gameState": "FUT", "awayTeam": team("DET", "Red Wings"), "homeTeam": team("LAK", "Kings")}]},
+        "/standings/now": {"standings": [{"teamAbbrev": {"default": a}, "teamCommonName": {"default": n}, "divisionName": dv, "divisionSequence": q,
+                                          "gamesPlayed": 30, "points": p} for a, n, dv, q, p in (("ANA", "Ducks", "Pacific", 1, 40), ("LAK", "Kings", "Pacific", 2, 30),
+                                                                                                   ("BOS", "Bruins", "Atlantic", 1, 50))]},
+        "client_code=ahl": {"SiteKit": {"Parameters": {"season_id": "94", "league_id": "4"}, "Scorebar": [
+            ht(1, ("412", "Roadrunners"), ("403", "Reign"), "2", "5", "4", td(hours=-12)),
+            ht(2, ("1", "Moose"), ("2", "Wild"), "2", "1", "4", td(hours=-12)),
+            ht(3, ("437", "Silver Knights"), ("403", "Reign"), "0", "0", "1", td(days=1))]}},
+        "f1/current.json": {"MRData": {"RaceTable": {"Races": [{"raceName": "Test Grand Prix", "date": z(td(days=3))[:10], "time": "13:00:00Z",
+                                                                  "Qualifying": {"date": z(td(days=2))[:10], "time": "14:00:00Z"}}]}}},
+        "f1/current/last/results.json": {"MRData": {"RaceTable": {"Races": [{"raceName": "Old GP", "date": z(td(days=-40))[:10], "Results": []}]}}},
+        "driverStandings": {"MRData": {"StandingsTable": {"StandingsLists": [{"DriverStandings": [{"points": "10.5", "Driver": {"familyName": "Fast"}}]}]}}},
+    }
+
+    def get(url, **k):
+        if "pwhl" in url or "racing/irl" in url:
+            raise fetch.FetchError("timed out")
+        body = next(v for key, v in pages.items() if key in url)
+        return 200, {}, (body if isinstance(body, str) else json.dumps(body)).encode(), url
+    monkeypatch.setattr(fetch, "get", get)
+    for k, v in (("SPORTS_NHL", "lak"), ("SPORTS_AHL", "403"), ("SPORTS_PWHL", "all"), ("SPORTS_F1", "1"), ("SPORTS_INDYCAR", "1")):
+        monkeypatch.setenv(k, v)
+    logs = []
+    got = sports.build(logs.append)
+    assert sorted(logs) == ["Sports: IndyCar didn't answer (FetchError)", "Sports: PWHL didn't answer (FetchError)"]
+    res = {r["league"]: r for r in got["results"]}
+    assert set(res) == {"NHL", "AHL"}  # the old Kings game and the other AHL teams stay out
+    assert [(t["name"], t["score"], t["won"]) for t in res["NHL"]["teams"]] == [("Kings", 4, True), ("Ducks", 3, False)] and res["NHL"]["note"] == "OT"
+    assert [t["name"] for t in res["AHL"]["teams"] if t["won"]] == ["Reign"] and res["AHL"]["note"] == ""
+    assert {u["title"] for u in got["upcoming"]} == {"Reign at Silver Knights", "Red Wings at Kings", "Test GP: Qualifying", "Test GP: Race"}
+    assert [u["t"] for u in got["upcoming"]] == sorted(u["t"] for u in got["upcoming"]) and got["upcoming"][0]["day"] == "Tomorrow"
+    tables = {(t["league"], t["name"]): t for t in got["standings"]}
+    assert set(tables) == {("NHL", "Pacific Division"), ("AHL", "Pacific Division"), ("F1", "Drivers")}  # only the Reign's division
+    assert [r["team"] for r in tables[("NHL", "Pacific Division")]["rows"] if r["me"]] == ["Kings"]
+    assert tables[("AHL", "Pacific Division")]["rows"][0]["me"] and tables[("F1", "Drivers")]["rows"][0]["vals"] == [10]
+
+    for k in ("SPORTS_NHL", "SPORTS_AHL", "SPORTS_PWHL", "SPORTS_F1", "SPORTS_INDYCAR"):
+        monkeypatch.delenv(k)
+    assert sports.build() == {"results": [], "upcoming": [], "standings": []}
+
+
+def test_sports_stories_move_to_their_section(monkeypatch):
+    from app.panels import sports
+    secs = [{"name": "Tech", "stories": [{"id": "1"}]}, {"name": "Formula1", "stories": [{"id": "2"}, {"id": "3"}]}]
+    monkeypatch.setenv("SPORTS_CATEGORIES", "")
+    assert sports.headlines_split(secs) == ([secs[0]], [{"id": "2"}, {"id": "3"}])
+    monkeypatch.setenv("SPORTS_CATEGORIES", "hockey")
+    assert sports.headlines_split(secs) == (secs, [])

@@ -1,4 +1,4 @@
-"""Weather, packages, chores, TV and sports from Home Assistant. Reads only: state reads, calendar reads, and the two
+"""Weather, packages, chores and TV from Home Assistant. Reads only: state reads, calendar reads, and the two
 response-only lookups (forecast, to-do items). Nothing here can change anything in the house."""
 import os
 import time
@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 import httpx
 
 def calendars(var):
-    """HA_SPORTS / HA_SCREEN: "calendar.nhl=NHL, calendar.sonarr=" -> {entity: label}. Order is kept."""
+    """HA_SCREEN: "calendar.sonarr=, calendar.radarr=Movie" -> {entity: label}. Order is kept."""
     out = {}
     for part in os.environ.get(var, "").split(","):
         eid, _, label = part.strip().partition("=")
@@ -133,7 +133,7 @@ def panel(client=None, ttl=600):
     """Everything on the panel. Each part fails by itself; a missing part is simply left out."""
     if _cache["data"] is not None and time.time() - _cache["at"] < ttl:
         return _cache["data"]
-    out = {"weather": None, "packages": {}, "chores": [], "sports": [], "screen": []}
+    out = {"weather": None, "packages": {}, "chores": [], "screen": []}
     with client or httpx.Client(timeout=8, trust_env=False) as c:
         ha = HA(c)
         if not ha.ready:
@@ -142,7 +142,7 @@ def panel(client=None, ttl=600):
                  "packages": lambda: {k: n for k, n in (("delivered", number(ha, "sensor.mail_packages_delivered_combined")),
                                                         ("on the way", number(ha, "sensor.mail_packages_in_transit_combined")),
                                                         ("pieces of mail", number(ha, "sensor.mail_usps_mail_combined"))) if n},
-                 "sports": lambda: listing(ha, calendars("HA_SPORTS"), 7, 8), "screen": lambda: listing(ha, calendars("HA_SCREEN"), 1, 4)}
+                 "screen": lambda: listing(ha, calendars("HA_SCREEN"), 1, 4)}
         for k, fn in parts.items():
             try:
                 out[k] = fn()

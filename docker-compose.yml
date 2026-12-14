@@ -29,5 +29,10 @@ services:
       - JELLYFIN_USER=${JELLYFIN_USER:-}
       - HA_URL=${HA_URL:-}
       - HA_TOKEN=${HA_TOKEN:-}
-      - HA_SPORTS=${HA_SPORTS:-}
+      - SPORTS_NHL=${SPORTS_NHL:-}
+      - SPORTS_AHL=${SPORTS_AHL:-}
+      - SPORTS_PWHL=${SPORTS_PWHL:-}
+      - SPORTS_F1=${SPORTS_F1:-}
+      - SPORTS_INDYCAR=${SPORTS_INDYCAR:-}
+      - SPORTS_CATEGORIES=${SPORTS_CATEGORIES:-}
       - HA_SCREEN=${HA_SCREEN:-}

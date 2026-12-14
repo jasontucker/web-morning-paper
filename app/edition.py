@@ -5,7 +5,7 @@ import traceback
 from datetime import date, datetime, timedelta, timezone
 
 from . import curate, db, extract, feeds, interests
-from .panels import library
+from .panels import library, sports
 
 _busy = threading.Lock()
 
@@ -212,7 +212,8 @@ def _build(log, poll):
         log(f"New in Jellyfin: Seerr didn't answer ({type(e).__name__})")
     watch = videos(s["max_age_days"])
     strips = comics()
-    body = {"podcasts": podcasts(watch), "comics": strips, "videos": watch, "added": added, "layout": layout, "stories": {x["id"]: {"summary": x["summary"], "why": x["why"], "section": x["section"],
+    games = sports.build(log)
+    body = {"podcasts": podcasts(watch), "comics": strips, "videos": watch, "added": added, "sports": games, "layout": layout, "stories": {x["id"]: {"summary": x["summary"], "why": x["why"], "section": x["section"],
                                                      "source": x.get("source", "you")} for x in stories},
             "weights": doc["weights"], "notes": doc["notes"], "briefs": briefs()}
     old = db.one("SELECT number FROM editions WHERE date=?", today)
@@ -241,6 +242,9 @@ def load(day=None):
         lead["opening"] = extract.opening(lead["html"], 1500).split("\n")
         if lead["opening"][0][:50] == lead["summary"][:50]:
             lead["summary"] = ""  # the same words are about to follow
-    return {**e, "lead": lead, "second": [arts[i] for i in lay["second"] if i in arts],
-            "sections": [{"name": s["name"], "stories": [arts[i] for i in s["ids"] if i in arts]} for s in lay["sections"]],
+    sections, headlines = sports.headlines_split([{"name": s["name"], "stories": [arts[i] for i in s["ids"] if i in arts]} for s in lay["sections"]])
+    late = [a["id"] for a in headlines]
+    order = [i for i in order if i not in late] + late  # "next story" follows the page: sports come last
+    return {**e, "lead": lead, "second": [arts[i] for i in lay["second"] if i in arts], "sections": sections,
+            "sports": {**body.get("sports", {}), "headlines": headlines},
             "order": order, "arts": arts, "weights": body["weights"], "briefs": body.get("briefs", []), "videos": body.get("videos", []), "added": body.get("added", []), "podcasts": body.get("podcasts", []), "comics": body.get("comics", []), "notes": body["notes"]}

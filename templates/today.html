@@ -3,4 +3,3 @@
 {% if agenda %}<section><h3 class="sec">Your day</h3>{{ rows(agenda) }}</section>{% endif %}
 {% if h.packages or h.chores %}<section><h3 class="sec">At home</h3>{% if h.packages %}<p>{% for k, n in h.packages.items() %}{{ n }} {{ ('package ' ~ k if n == 1 else 'packages ' ~ k) if 'mail' not in k else ('piece of mail' if n == 1 else k) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}{% if h.chores %}<ul class="rows">{% for c in h.chores %}<li><span{% if c.late %} class="late"{% endif %}>{{ c.due|short if c.due else 'Anytime' }}</span><div>{{ c.title }}</div></li>{% endfor %}</ul>{% endif %}</section>{% endif %}
 {% if h.screen %}<section><h3 class="sec">On air</h3>{{ rows(h.screen) }}</section>{% endif %}
-{% if h.sports %}<section><h3 class="sec">Sports</h3>{{ rows(h.sports) }}</section>{% endif %}

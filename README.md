@@ -12,8 +12,10 @@ No AI. Stories are chosen by plain rules, and every word comes from a publisher 
 - **Reader:** clean full text, reading time, votes, pins. When a publisher blocks the page you get the feed's excerpt and a link.
 - **Sources:** RSS (full-text feeds are read straight from the feed), podcasts from an Overcast OPML, YouTube channels
   (Shorts skipped), comics, and links you add yourself.
-- **Panels, all optional:** weather, packages, chores, TV and sports from Home Assistant; your iCal calendars;
+- **Panels, all optional:** weather, packages, chores and TV from Home Assistant; your iCal calendars;
   new titles in Jellyfin with who requested them in Seerr, leaving out what you've watched or started.
+- **Sports:** last night's scores, the week ahead and standings for the NHL, AHL, PWHL, F1 and IndyCar, from the
+  leagues' public stats feeds (`SPORTS_*` in `.env.example`). Sports feed stories gather under it.
 - **Archive and search**, and a headline summary for a start page.
 
 ## How stories are chosen

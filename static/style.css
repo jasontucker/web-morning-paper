@@ -63,3 +63,5 @@ input,textarea,button{font:inherit;color:inherit}input:not([type=checkbox]),text
 .eps{columns:2 320px;column-gap:32px;margin-bottom:22px}.eps li{break-inside:avoid}
 .comics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:24px}.comics figure{margin:0}.comics img{background:#fff;width:auto;max-width:100%}
 @media print{#today{display:none}}
+.sports{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:18px 32px;margin-bottom:22px;align-items:start}.sports .rows b{font-weight:600}
+.sports table{width:100%;border-collapse:collapse;font-size:15px;margin:4px 0 14px}.sports caption{text-align:left;color:var(--soft);font-size:13px;padding-bottom:2px}.sports th{color:var(--soft);font-size:12px;font-weight:400;text-align:right}.sports td{padding:2px 0;border-top:1px solid var(--hair)}.sports td+td{text-align:right;width:44px;font-variant-numeric:tabular-nums}.sports tr.me td{font-weight:600;color:var(--acc)}
